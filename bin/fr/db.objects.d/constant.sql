@@ -278,6 +278,26 @@ BEGIN
 END;
 $proc$ LANGUAGE plpgsql;
 
+SELECT public.drop_all_functions_if_exists('fr', 'set_laposte_xy_location');
+CREATE OR REPLACE PROCEDURE fr.set_laposte_xy_location()
+AS
+$proc$
+BEGIN
+    DELETE FROM fr.constant WHERE usecase = 'LAPOSTE_XY_LOCATION';
+    INSERT INTO fr.constant (usecase, key, value) VALUES
+        ('LAPOSTE_XY_LOCATION', 'MUNICIPALITY_BARYCENTER', '1'),
+        ('LAPOSTE_XY_LOCATION', 'CITY_HALL_POINT', '2'),
+        ('LAPOSTE_XY_LOCATION', 'POSTCODE_BARYCENTER', '3'),
+        ('LAPOSTE_XY_LOCATION', 'STREET_CENTER', '4'),
+        ('LAPOSTE_XY_LOCATION', 'ROAD_SECTION_BOUNDS_MIDDLE', '5'),
+        ('LAPOSTE_XY_LOCATION', 'ROAD_SECTION_BARYCENTER', '6'),
+        ('LAPOSTE_XY_LOCATION', 'PARCEL_PROJECTION_BARYCENTER', '7'),
+        ('LAPOSTE_XY_LOCATION', 'HOUSENUMBER_PLATE', '8'),
+        ('LAPOSTE_XY_LOCATION', 'DELIVERY_POINT', '9')
+    ;
+END;
+$proc$ LANGUAGE plpgsql;
+
 SELECT public.drop_all_functions_if_exists('fr', 'set_address_constant');
 CREATE OR REPLACE PROCEDURE fr.set_address_constant()
 AS
@@ -373,14 +393,15 @@ AS
 $proc$
 BEGIN
     SELECT public.drop_table_indexes('fr', 'constant');
+
     CALL fr.set_laposte_address_fault_list();
     CALL fr.set_laposte_address_fault_exception();
-
+    CALL fr.set_laposte_xy_location();
     CALL fr.set_territory_overseas();
-
     CALL fr.set_address_constant();
     CALL fr.set_match_iris_usecase();
     CALL fr.set_global_variables();
+
     CALL fr.set_constant_index();
 END;
 $proc$ LANGUAGE plpgsql;
