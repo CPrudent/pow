@@ -166,12 +166,12 @@ io_get_info_integration \
                             (SELECT COUNT(1) FROM fr.laposte_address_street_uniq)
                             " &&
                         execute_query \
-                            --name FR_CONSTANT_ADDRESS \
+                            --name FR_CONST_ADDRESS \
                             --query "
                                 DO \$CONST\$
                                 BEGIN
                                     IF '${io_vars[DO_CONSTANT]}' = 'yes' THEN
-                                        CALL fr.set_constant_address();
+                                        CALL fr.set_const_address();
                                     END IF;
                                 END \$CONST\$;
                             "

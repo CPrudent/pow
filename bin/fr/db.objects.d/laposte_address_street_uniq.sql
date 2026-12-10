@@ -112,7 +112,7 @@ BEGIN
     END IF;
 
     /* NOTE
-    this 2nd section is todo after fix of street-faults, view set_constant_address()
+    this 2nd section is todo after fix of street-faults, view set_const_address()
      */
     IF set_case = ANY('{ALL,ATTRIBUTS}') THEN
         CALL public.log_info(' Mise à jour (Attributs)');
