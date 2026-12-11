@@ -25,7 +25,6 @@ BEGIN
 END
 $proc$ LANGUAGE plpgsql;
 
-SELECT public.drop_all_functions_if_exists('fr', 'set_territory_overseas');
 SELECT public.drop_all_functions_if_exists('fr', 'set_const_territory_overseas');
 CREATE OR REPLACE PROCEDURE fr.set_const_territory_overseas()
 AS
@@ -182,7 +181,6 @@ BEGIN
 END;
 $proc$ LANGUAGE plpgsql;
 
-SELECT public.drop_all_functions_if_exists('fr', 'set_laposte_address_fault_list');
 SELECT public.drop_all_functions_if_exists('fr', 'set_const_laposte_address_fault_list');
 CREATE OR REPLACE PROCEDURE fr.set_const_laposte_address_fault_list()
 AS
@@ -217,7 +215,6 @@ BEGIN
 END;
 $proc$ LANGUAGE plpgsql;
 
-SELECT public.drop_all_functions_if_exists('fr', 'set_laposte_address_fault_exception');
 SELECT public.drop_all_functions_if_exists('fr', 'set_const_laposte_address_fault_exception');
 CREATE OR REPLACE PROCEDURE fr.set_const_laposte_address_fault_exception()
 AS
@@ -281,7 +278,6 @@ BEGIN
 END;
 $proc$ LANGUAGE plpgsql;
 
-SELECT public.drop_all_functions_if_exists('fr', 'set_laposte_xy_location');
 SELECT public.drop_all_functions_if_exists('fr', 'set_const_laposte_xy_location');
 CREATE OR REPLACE PROCEDURE fr.set_const_laposte_xy_location()
 AS
@@ -302,7 +298,6 @@ BEGIN
 END;
 $proc$ LANGUAGE plpgsql;
 
-SELECT public.drop_all_functions_if_exists('fr', 'set_address_constant');
 SELECT public.drop_all_functions_if_exists('fr', 'set_const_address_values');
 CREATE OR REPLACE PROCEDURE fr.set_const_address_values()
 AS
@@ -310,20 +305,20 @@ $proc$
 BEGIN
     DELETE FROM fr.constant WHERE usecase = 'FR_ADDRESS';
     INSERT INTO fr.constant (usecase, key, value) VALUES
+        -- kind of EPCI
         ('FR_ADDRESS', 'EPCI_KIND', 'METRO|MET69|CA|CC|CU'),
-        -- Lyon, Marseille, Paris
+        -- w/ district: Lyon, Marseille, Paris
         ('FR_ADDRESS', 'MUNICIPALITY_DISTRICT', '69123|13055|75056')
     ;
 END;
 $proc$ LANGUAGE plpgsql;
 
-SELECT public.drop_all_functions_if_exists('fr', 'set_match_iris_usecase');
 SELECT public.drop_all_functions_if_exists('fr', 'set_const_match_polygon');
 CREATE OR REPLACE PROCEDURE fr.set_const_match_polygon()
 AS
 $proc$
 BEGIN
-    DELETE FROM fr.constant WHERE usecase ~ '^FR_MATCH_(IRIS|POLYGON)';
+    DELETE FROM fr.constant WHERE usecase = 'FR_MATCH_POLYGON';
     INSERT INTO fr.constant (usecase, key, value) VALUES
         ('FR_MATCH_POLYGON', 'NO_POLYGON', '0'),
         ('FR_MATCH_POLYGON', 'SINGLE_POLYGON', '1'),
@@ -335,6 +330,7 @@ BEGIN
 END;
 $proc$ LANGUAGE plpgsql;
 
+-- retrieve values of a group of constants
 SELECT drop_all_functions_if_exists('fr', 'get_const_values');
 CREATE OR REPLACE FUNCTION fr.get_const_values(
     usecase IN VARCHAR,
@@ -358,7 +354,6 @@ BEGIN
 END
 $func$ LANGUAGE plpgsql;
 
-SELECT public.drop_all_functions_if_exists('fr', 'set_global_variables');
 SELECT public.drop_all_functions_if_exists('fr', 'set_const_global');
 CREATE OR REPLACE PROCEDURE fr.set_const_global()
 AS
@@ -417,7 +412,6 @@ BEGIN
 END;
 $proc$ LANGUAGE plpgsql;
 
-SELECT public.drop_all_functions_if_exists('fr', 'set_constant_address');
 SELECT public.drop_all_functions_if_exists('fr', 'set_const_address');
 CREATE OR REPLACE PROCEDURE fr.set_const_address()
 AS

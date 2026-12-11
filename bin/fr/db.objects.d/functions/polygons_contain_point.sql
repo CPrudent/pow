@@ -14,7 +14,7 @@ BEGIN
             'percent NUMERIC,',
             'percent_next NUMERIC,',
             'rank INTEGER,',
-            'method VARCHAR,',
+            'method VARCHAR,',              -- result of match
             'is_best BOOLEAN',
             ')'
         );
@@ -28,9 +28,11 @@ END $$;
 SELECT public.drop_all_functions_if_exists('fr', 'polygons_contain_point');
 CREATE OR REPLACE FUNCTION fr.polygons_contain_point(
     point IN GEOMETRY(POINT),
-    n IN INTEGER,
-    polygons IN GEOMETRY[],
+    n IN INTEGER,                           -- count of polygon(s)
+    polygons IN GEOMETRY[],                 -- geometry of each polygon
     point_precision IN INTEGER DEFAULT 1,   -- worse precision (centroïd)
+    const_location IN HSTORE DEFAULT NULL,  -- hash of location codes
+    const_match IN HSTORE DEFAULT NULL,     -- hash of match codes
     best_only IN BOOLEAN DEFAULT TRUE,      -- only first (if successful match)
     best_multiplier IN NUMERIC DEFAULT 2    -- how many times greater has to be the first match percent (with followning one) to achieve best value
 )
@@ -42,6 +44,9 @@ DECLARE
 BEGIN
     IF point IS NULL THEN point_precision := NULL; END IF;
     point_precision := COALESCE(point_precision, 1);
+    -- if not supplied
+    IF const_location IS NULL THEN const_location := fr.get_const_values('LAPOSTE_XY_LOCATION'); END IF;
+    IF const_match IS NULL THEN const_match := fr.get_const_values('FR_MATCH_POLYGON'); END IF;
 
     IF COALESCE(n, 0) = 0 THEN
         RETURN NEXT ROW(
@@ -49,7 +54,8 @@ BEGIN
             NULL::NUMERIC,          -- AS percent
             NULL::NUMERIC,          -- AS percent_next
             NULL::INTEGER,          -- AS rank
-            '0'::VARCHAR,           -- AS method
+                                    -- AS method
+            (const_match->'NO_POLYGON')::VARCHAR,
             FALSE                   -- AS is_best
         );
         RETURN;
@@ -59,17 +65,19 @@ BEGIN
             1::NUMERIC,             -- AS percent
             NULL::NUMERIC,          -- AS percent_next
             NULL::INTEGER,          -- AS rank
-            '1'::VARCHAR,           -- AS method
+                                    -- AS method
+            (const_match->'SINGLE_POLYGON')::VARCHAR,
             TRUE                    -- AS is_best
         );
         RETURN;
-    ELSIF (n > 1 AND point_precision < 4 AND best_only) THEN
+    ELSIF (n > 1 AND point_precision < (const_location->'STREET_CENTER')::INT AND best_only) THEN
         RETURN NEXT ROW(
             NULL::INTEGER,          -- AS polygon
             NULL::NUMERIC,          -- AS percent
             NULL::NUMERIC,          -- AS percent_next
             NULL::INTEGER,          -- AS rank
-            '2'::VARCHAR,           -- AS method
+                                    -- AS method
+            (const_match->'TOO_LOW_POINT_PRECISION_AND_MULTIPLE_POLYGONS')::VARCHAR,
             FALSE                   -- AS is_best
         );
         RETURN;
@@ -79,16 +87,21 @@ BEGIN
             point_buffer(geom_buffer) AS (
                 VALUES(
                     CASE
-                    WHEN point_precision >= 4 THEN
+                    WHEN point_precision >= (const_location->'STREET_CENTER')::INT THEN
                         ST_Transform(
                             ST_Buffer(
                                 point,
                                 CASE point_precision
-                                    WHEN 8 THEN 5
-                                    WHEN 7 THEN 10
-                                    WHEN 6 THEN 25
-                                    WHEN 5 THEN 100
-                                    WHEN 4 THEN 500
+                                    WHEN (const_location->'HOUSENUMBER_PLATE')::INT
+                                    THEN 5
+                                    WHEN (const_location->'PARCEL_PROJECTION_BARYCENTER')::INT
+                                    THEN 10
+                                    WHEN (const_location->'ROAD_SECTION_BARYCENTER')::INT
+                                    THEN 25
+                                    WHEN (const_location->'ROAD_SECTION_BOUNDS_MIDDLE')::INT
+                                    THEN 100
+                                    WHEN (const_location->'STREET_CENTER')::INT
+                                    THEN 500
                                 END
                             ),
                             ST_Srid(polygons[1])
@@ -103,7 +116,8 @@ BEGIN
                     polygon_index,
                     CASE
                         -- equi probability (for all polygon), no precision enough!
-                        WHEN point_precision < 4 THEN 0.5
+                        WHEN point_precision < (const_location->'STREET_CENTER')::INT
+                        THEN 0.5
                         ELSE
                             ST_Area(ST_Intersection(geom_buffer, polygon_geom)) / (SUM(ST_Area(ST_Intersection(geom_buffer, polygon_geom))) OVER ())
                     END polygon_percent
@@ -111,15 +125,14 @@ BEGIN
                     UNNEST(polygons) WITH ORDINALITY AS polygon(polygon_geom, polygon_index)
                         CROSS JOIN point_buffer
                 WHERE
-                    (point_precision < 4 OR ST_Intersects(geom_buffer, polygon_geom))
+                    (point_precision < (const_location->'STREET_CENTER')::INT OR ST_Intersects(geom_buffer, polygon_geom))
             )
-
             SELECT
                 polygon_index,
                 polygon_percent,
                 LEAD(polygon_percent) OVER(distribution_rank) polygon_percent_next,
                 (RANK() OVER (distribution_rank))::INT polygon_rank,
-                '3'::VARCHAR polygon_method,
+                (const_match->'NEAR_POLYGON')::VARCHAR polygon_method,
                 FALSE
             FROM
                 distribution
@@ -142,7 +155,7 @@ BEGIN
             IF best_only THEN
                 IF NOT _polygons_contain_point.is_best THEN
                     -- too many near polygons
-                    _polygons_contain_point.method := '4'::VARCHAR;
+                    _polygons_contain_point.method := (const_match->'TOO_MANY_NEAR_POLYGONS')::VARCHAR;
                 END IF;
                 RETURN NEXT _polygons_contain_point;
                 EXIT;
@@ -156,7 +169,8 @@ BEGIN
                 NULL::NUMERIC,          -- AS percent
                 NULL::NUMERIC,          -- AS percent_next
                 NULL::INTEGER,          -- AS rank
-                '5'::VARCHAR,           -- AS method
+                                        -- AS method
+                (const_match->'NO_POLYGON_FOUND')::VARCHAR,
                 FALSE                   -- AS is_best
             );
         END IF;

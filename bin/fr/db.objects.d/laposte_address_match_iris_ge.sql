@@ -146,6 +146,8 @@ CREATE OR REPLACE FUNCTION fr.set_laposte_address_match_iris_ge(
 AS $$
 DECLARE
     _date_data_end DATE;
+    _const_match HSTORE := fr.get_const_values('FR_MATCH_POLYGON');
+    _const_location HSTORE := fr.get_const_values('LAPOSTE_XY_LOCATION');
 BEGIN
     IF mode IS NULL THEN
         mode := fr.get_match_iris_ge_mode(
@@ -208,9 +210,11 @@ BEGIN
                 -- match IRIS
                 CROSS JOIN fr.polygons_contain_point(
                     point => a.gm_coord,
-                    point_precision => a.no_type_localisation_coord,
                     n => iagg.count_iris,
                     polygons => iagg.set_geom_iris,
+                    point_precision => a.no_type_localisation_coord,
+                    const_location => _const_location,
+                    const_match => _const_match,
                     best_only => TRUE,
                     best_multiplier => 2
                 ) mi
@@ -286,9 +290,11 @@ BEGIN
                 -- match IRIS
                 CROSS JOIN fr.polygons_contain_point(
                     point => a.gm_coord,
-                    point_precision => a.no_type_localisation_coord,
                     n => iagg.count_iris,
                     polygons => iagg.set_geom_iris,
+                    point_precision => a.no_type_localisation_coord,
+                    const_location => _const_location,
+                    const_match => _const_match,
                     best_only => TRUE,
                     best_multiplier => 2
                 ) mi
