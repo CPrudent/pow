@@ -743,6 +743,7 @@ DECLARE
     --_territory_to_date_t public.territory_to_date_t%ROWTYPE;
     _territory_to_date_t public.territory_to_date_t;
     _exists BOOLEAN;
+    _const_address HSTORE := fr.get_const_values('FR_ADDRESS');
 BEGIN
     /*
     RAISE NOTICE 'get_municipality_to_date(%, %, %, %, %, %, %, %, %, %, %)'
@@ -786,9 +787,7 @@ BEGIN
         );
         RETURN;
     --ELSIF code IN ('75056', '13055', '69123') THEN
-    ELSIF '^(' ||
-        (SELECT value FROM fr.constant WHERE usecase = 'FR_ADDRESS' AND key = 'MUNICIPALITY_DISTRICT')
-        || ')$' ~ code THEN
+    ELSIF '^(' || _const_address->'MUNICIPALITY_DISTRICT' || ')$' ~ code THEN
         RAISE NOTICE 'Erreur : la commune % est une commune globale composée d''arrondissements', code;
         IF with_deleted THEN
             is_new := TRUE;

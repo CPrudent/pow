@@ -63,7 +63,7 @@ $proc$ LANGUAGE plpgsql;
 SELECT public.drop_all_functions_if_exists('fr', 'set_laposte_municipality_infra');
 CREATE OR REPLACE PROCEDURE fr.set_laposte_municipality_infra(
     municipality_subsection VARCHAR DEFAULT 'ZA',
-    location_min INT DEFAULT 4
+    location_min INT DEFAULT NULL
 )
 AS
 $proc$
@@ -72,6 +72,11 @@ DECLARE
     _n1 INT;
     _n2 INT;
 BEGIN
+    -- default as street center
+    IF location_min IS NULL THEN
+        location_min := fr.get_default_point_precision();
+    END IF;
+
     DROP TABLE IF EXISTS fr.laposte_municipality_infra;
     CREATE TABLE fr.laposte_municipality_infra AS (
         SELECT

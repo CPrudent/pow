@@ -138,14 +138,12 @@ $func$
 DECLARE
     _query TEXT;
     _last_io TIMESTAMP;
+    _const_address HSTORE := fr.get_const_values('FR_ADDRESS');
+    _const_location HSTORE := fr.get_const_values('LAPOSTE_XY_LOCATION');
     _re_municipality_w_district VARCHAR :=
-        '^(' ||
-        (SELECT value FROM fr.constant WHERE usecase = 'FR_ADDRESS' AND key = 'MUNICIPALITY_DISTRICT')
-        || ')$';
+        '^(' || _const_address->'MUNICIPALITY_DISTRICT' || ')$';
     _re_epci_kind VARCHAR :=
-        '^(' ||
-        (SELECT value FROM fr.constant WHERE usecase = 'FR_ADDRESS' AND key = 'EPCI_KIND')
-        || ')$';
+        '^(' || _const_address->'EPCI_KIND' || ')$';
 BEGIN
     IF name = 'FR-ADDRESS-LAPOSTE-DELIVERY-POINT-GEOMETRY' THEN
         _last_io := (public.get_last_io(name => 'FR-ADDRESS-LAPOSTE-DELIVERY-POINT')).date_data_end;
@@ -659,7 +657,8 @@ BEGIN
                     -- valid point
                     p.fl_active AND p.fl_diffusable AND p.pdi_etat = 1 AND p.pdi_visible
                     -- at least street-center (=4)
-                    AND p.pdi_no_type_localisation_coord >= 4
+                    AND p.pdi_no_type_localisation_coord >= ',
+                    (_const_location->'STREET_CENTER')::INT, '
                     -- any valid point apart from existing geometry ?
                     -- w/ DIMM : intersect(interior point, exterior area) = point (dim=0)
                     AND ST_Relate(ST_Transform(p.pdi_coord, 4326), t.gm_contour, ''**0******'')

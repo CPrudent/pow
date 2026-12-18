@@ -24,6 +24,19 @@
  9  Repositionné (PDI)
  */
 
+-- default point precision (street center)
+SELECT public.drop_all_functions_if_exists('fr', 'get_default_point_precision');
+CREATE OR REPLACE FUNCTION fr.get_default_point_precision(
+)
+RETURNS INT AS
+$$
+DECLARE
+    _const_location HSTORE := fr.get_const_values('LAPOSTE_XY_LOCATION');
+BEGIN
+    RETURN (_const_location->'STREET_CENTER')::INT;
+END
+$$ LANGUAGE plpgsql;
+
 -- check validity of municipality_subsection
 SELECT drop_all_functions_if_exists('fr', 'check_municipality_subsection');
 CREATE OR REPLACE PROCEDURE fr.check_municipality_subsection(
@@ -65,7 +78,7 @@ SELECT drop_all_functions_if_exists('fr', 'set_municipality_subsection_geometry'
 CREATE OR REPLACE PROCEDURE fr.set_municipality_subsection_geometry(
     part_todo INT DEFAULT 1 | 2 | 4 | 8,
     municipality_subsection VARCHAR DEFAULT 'ZA',
-    location_min INT DEFAULT 4
+    location_min INT DEFAULT NULL
 )
 AS
 $proc$
@@ -78,7 +91,13 @@ DECLARE
     _message VARCHAR;
     _total INTEGER := 0;
     _current INTEGER;
+    _const_address HSTORE := fr.get_const_values('FR_ADDRESS');
 BEGIN
+    -- default as street center
+    IF location_min IS NULL THEN
+        location_min := fr.get_default_point_precision();
+    END IF;
+
     CALL fr.check_municipality_subsection(municipality_subsection => municipality_subsection);
 
     IF part_todo & 1 = 1 THEN
@@ -137,9 +156,7 @@ BEGIN
                 fr.ign_municipality
             WHERE
                 --insee_com NOT IN ('75056', '13055', '69123')
-                '^(' ||
-                (SELECT value FROM fr.constant WHERE usecase = 'FR_ADDRESS' AND key = 'MUNICIPALITY_DISTRICT')
-                || ')$' !~ insee_com
+                '^(' || _const_address->'MUNICIPALITY_DISTRICT' || ')$' !~ insee_com
             UNION
             SELECT
                 insee_arm,
@@ -211,9 +228,7 @@ BEGIN
                     fr.ign_municipality
                 WHERE
                     --insee_com NOT IN ('75056', '13055', '69123')
-                    '^(' ||
-                    (SELECT value FROM fr.constant WHERE usecase = 'FR_ADDRESS' AND key = 'MUNICIPALITY_DISTRICT')
-                    || ')$' !~ insee_com
+                    '^(' || _const_address->'MUNICIPALITY_DISTRICT' || ')$' !~ insee_com
                 UNION
                 SELECT
                     insee_arm,

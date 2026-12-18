@@ -31,7 +31,7 @@ CREATE INDEX IF NOT EXISTS ix_laposte_address_match_iris_ge_code_address ON fr.l
  CHANGELOG
  2025-05.2
     . not overload percent if best_only (w/ 100%)
-    . laposte_address_match_iris_ge.code_match : link w/ fr.constant FR_MATCH_IRIS
+    . laposte_address_match_iris_ge.code_match : link w/ fr.constant FR_MATCH_POLYGON
  */
 SELECT drop_all_functions_if_exists('fr', 'get_match_iris_ge_version');
 CREATE OR REPLACE FUNCTION fr.get_match_iris_ge_version(

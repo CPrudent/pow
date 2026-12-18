@@ -155,6 +155,7 @@ AS
 $proc$
 DECLARE
     _nrows INTEGER;
+    _const_address HSTORE := fr.get_const_values('FR_ADDRESS');
 BEGIN
     INSERT INTO fr.territory (
         nivgeo,
@@ -286,9 +287,7 @@ BEGIN
                     fr.ign_municipality
                 WHERE
                     --insee_com NOT IN ('75056', '13055', '69123')
-                    '^(' ||
-                    (SELECT value FROM fr.constant WHERE usecase = 'FR_ADDRESS' AND key = 'MUNICIPALITY_DISTRICT')
-                    || ')$' !~ insee_com
+                    '^(' || _const_address->'MUNICIPALITY_DISTRICT' || ')$'  !~ insee_com
                 UNION
                 SELECT
                     arm.insee_arm,
@@ -313,9 +312,7 @@ BEGIN
             ON epci.insee = COALESCE(commune_insee.com, commune_insee.codgeo)
             --AND epci.nature_juridique IN ('MET69', 'CC', 'CA', 'METRO', 'CU')
             AND
-                '^(' ||
-                (SELECT value FROM fr.constant WHERE usecase = 'FR_ADDRESS' AND key = 'EPCI_KIND')
-                || ')$' ~ epci.nature_juridique
+                '^(' || _const_address->'EPCI_KIND' || ')$' ~ epci.nature_juridique
             -- DEPARTMENT
             LEFT OUTER JOIN LATERAL (
                 SELECT
@@ -374,6 +371,7 @@ AS
 $proc$
 DECLARE
     _nrows INTEGER;
+    _const_address HSTORE;
 BEGIN
     -- update base level, delete others
     DELETE FROM fr.territory
@@ -479,6 +477,7 @@ BEGIN
 
     -- BANATIC : SUPRA
     IF (io_infos -> 'FR-TERRITORY-GOUV-EPCI-SET_t')::BOOLEAN THEN
+        _const_address := fr.get_const_values('FR_ADDRESS');
         UPDATE fr.territory t SET
             dt_reference_geo = TIMEOFDAY()::DATE,
             codgeo_epci_parent = e.codgeo_epci
@@ -491,9 +490,7 @@ BEGIN
                     JOIN fr.insee_municipality m ON em.insee = COALESCE(m.com, m.codgeo)
             WHERE
                 --em.nature_juridique IN ('MET69', 'CC', 'CA', 'METRO', 'CU')
-                '^(' ||
-                (SELECT value FROM fr.constant WHERE usecase = 'FR_ADDRESS' AND key = 'EPCI_KIND')
-                || ')$' ~ epci.nature_juridique
+                '^(' || _const_address->'EPCI_KIND' || ')$' ~ epci.nature_juridique
         ) e
         WHERE
             (
@@ -738,10 +735,7 @@ CREATE OR REPLACE FUNCTION fr.update_territory()
 RETURNS BOOLEAN
 AS $$
 DECLARE
-    _re_municipality_w_district VARCHAR :=
-        '^(' ||
-        (SELECT value FROM fr.constant WHERE usecase = 'FR_ADDRESS' AND key = 'MUNICIPALITY_DISTRICT')
-        || ')$';
+    _const_address HSTORE := fr.get_const_values('FR_ADDRESS');
 BEGIN
     -- set population (COM level)
     IF column_exists('public', 'territoire_has_insee_histo', 'pmun') THEN
@@ -768,7 +762,7 @@ BEGIN
                     fr.ign_municipality
                 WHERE
                     --insee_com NOT IN ('75056', '13055', '69123')
-                    insee_com !~ _re_municipality_w_district
+                    '^(' || _const_address->'MUNICIPALITY_DISTRICT' || ')$' !~ insee_com
                 UNION
                 SELECT
                     insee_arm,
